@@ -1,15 +1,11 @@
-use std::thread::available_parallelism;
-
-use futures::{channel::oneshot, future::join_all};
+use futures::channel::oneshot;
+use js_sys::Uint8ClampedArray;
+use rayon::prelude::*;
 use wasm_bindgen::prelude::*;
+use web_sys::ImageData;
 
 macro_rules! console_log {
     ($($t:tt)*) => (::web_sys::console::log_1(&format_args!($($t)*).to_string().into()))
-}
-
-fn blocking_task() -> i32 {
-    std::thread::sleep(std::time::Duration::from_millis(1000));
-    1
 }
 
 #[wasm_bindgen(start)]
@@ -20,22 +16,35 @@ fn start() {
 pub use wasm_bindgen_rayon::init_thread_pool;
 
 #[wasm_bindgen]
-pub async fn concurrent() -> i32 {
-    let parallelism = available_parallelism().map(|n| n.get()).unwrap_or(16);
+pub async fn render(object: JsValue) -> Result<ImageData, JsValue> {
+    let scene: raytracer::scene::Scene = serde_wasm_bindgen::from_value(object)?;
+    let height = scene.height;
+    let width = scene.width;
 
-    let start_time = js_sys::Date::now();
-    let mut join_set = Vec::with_capacity(parallelism);
+    let (tx, rx) = oneshot::channel();
+    rayon::spawn(move || {
+        let pixels = (width * height) as usize;
+        let mut rgba_data = vec![0; 4 * pixels];
+        rgba_data
+            .par_chunks_mut(4)
+            .enumerate()
+            .for_each(|(i, chunk)| {
+                let i = i as u32;
+                let x = i % width;
+                let y = i / width;
+                let ray = raytracer::Ray::create_prime(x, y, &scene);
+                let result = raytracer::cast_ray(&scene, &ray, 0).to_rgba();
+                chunk[0] = result.data[0];
+                chunk[1] = result.data[1];
+                chunk[2] = result.data[2];
+                chunk[3] = result.data[3];
+            });
 
-    for _ in 0..parallelism {
-        let (tx, rx) = oneshot::channel();
-        rayon::spawn(move || {
-            let ret = blocking_task();
-            tx.send(ret).unwrap();
-        });
-        join_set.push(async { rx.await.unwrap() });
-    }
+        tx.send(rgba_data).unwrap();
+    });
 
-    let ret = join_all(join_set).await.into_iter().sum();
-    console_log!("consume time: {:?} ms", js_sys::Date::now() - start_time);
-    ret
+    let rgba_data = rx.await.unwrap();
+    let array = Uint8ClampedArray::new_from_slice(&rgba_data);
+    let image = ImageData::new_with_js_u8_clamped_array_and_sh(&array, width, height)?;
+    Ok(image)
 }
