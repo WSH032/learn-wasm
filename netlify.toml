@@ -1,0 +1,10 @@
+[build]
+publish = "dist/"
+command = "pnpm run build"
+
+[[headers]]
+# see <https://wasm-bindgen.github.io/wasm-bindgen/examples/raytrace.html#browser-requirements>
+for = "/*"
+[headers.values]
+Cross-Origin-Opener-Policy = "same-origin"
+Cross-Origin-Embedder-Policy = "require-corp"

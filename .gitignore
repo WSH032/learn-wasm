@@ -24,4 +24,7 @@ dist-ssr
 *.sw?
 
 /target
-/pkg
+/pkg/*
+# we need keep this so that we run `pnpm install`
+# at the first clone this repo
+!/pkg/package.json

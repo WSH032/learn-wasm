@@ -4,10 +4,6 @@ use rayon::prelude::*;
 use wasm_bindgen::prelude::*;
 use web_sys::ImageData;
 
-macro_rules! console_log {
-    ($($t:tt)*) => (::web_sys::console::log_1(&format_args!($($t)*).to_string().into()))
-}
-
 #[wasm_bindgen(start)]
 fn start() {
     console_error_panic_hook::set_once();

@@ -1,0 +1,15 @@
+{
+  "name": "learn-wasm",
+  "type": "module",
+  "version": "0.1.0",
+  "files": [
+    "learn_wasm_bg.wasm",
+    "learn_wasm.js",
+    "learn_wasm.d.ts"
+  ],
+  "main": "learn_wasm.js",
+  "types": "learn_wasm.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
